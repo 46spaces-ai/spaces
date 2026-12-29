@@ -98,10 +98,7 @@
     },
     {
       "source": "/(.*)",
-      "destination": {
-        "service": "client",
-        "path": "/index.html"
-      }
+      "destination": { "service": "client", "path": "/" }
     }
   ]
 }
