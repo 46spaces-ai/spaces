@@ -1,0 +1,733 @@
+
+import { useEffect, useRef, useState } from 'react'
+import gsap from 'gsap'
+import { ScrollTrigger } from 'gsap/ScrollTrigger'
+import AboutStage from '../components/AboutStage.jsx'
+import ContactSection from '../components/ContactSection.jsx'
+import EnquiryForm from '../components/EnquiryForm.jsx'
+import { ArrowIcon, DownArrowIcon } from '../components/Icons.jsx'
+import { ABOUT_NOTES, ABOUT_VALUES } from '../lib/aboutContent.js'
+import {
+  Link,
+  resolveActiveHomeSection,
+  syncHomeSection,
+  useRouter
+} from '../lib/router.jsx'
+import { mapPublicProjects } from '../lib/projects.js'
+
+const FILTERS = [
+  { id: 'all', label: 'All projects' },
+  { id: 'ongoing', label: 'Ongoing' },
+  { id: 'launching', label: 'Launching soon' },
+  { id: 'completed', label: 'Completed' }
+]
+
+export default function Home() {
+  const { scrollToSection, hash } = useRouter()
+  const [filter, setFilter] = useState('all')
+  const [slideIndex, setSlideIndex] = useState(0)
+  const [cmsProjects, setCmsProjects] = useState(null)
+  const [projectsLoading, setProjectsLoading] = useState(true)
+  const sliderRef = useRef(null)
+
+  const [siteSettings, setSiteSettings] = useState({})
+
+  useEffect(() => {
+    fetch('/api/projects', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : []))
+      .then((rows) => {
+        if (Array.isArray(rows)) {
+          setCmsProjects(mapPublicProjects(rows))
+        } else {
+          setCmsProjects([])
+        }
+      })
+      .catch(() => setCmsProjects([]))
+      .finally(() => setProjectsLoading(false))
+
+    fetch('/api/settings', { cache: 'no-store' })
+      .then((response) => response.ok ? response.json() : null)
+      .then((data) => {
+        if (data) {
+          setSiteSettings((current) => ({ ...current, ...data }))
+
+          if (data.seoTitle) {
+            document.title = data.seoTitle
+          }
+
+          if (data.seoDescription) {
+            let meta = document.querySelector(
+              'meta[name="description"]'
+            )
+
+            if (!meta) {
+              meta = document.createElement('meta')
+              meta.name = 'description'
+              document.head.appendChild(meta)
+            }
+
+            meta.content = data.seoDescription
+          }
+        }
+      })
+      .catch(() => {})
+  }, [])
+
+  useEffect(() => {
+    const reducedMotion = window.matchMedia(
+      '(prefers-reduced-motion: reduce)'
+    ).matches
+
+    if (reducedMotion) return undefined
+
+    gsap.registerPlugin(ScrollTrigger)
+
+    const ctx = gsap.context(() => {
+      gsap.from('.hero-logo', {
+        y: 28,
+        opacity: 0,
+        duration: 1.15,
+        ease: 'power3.out',
+        delay: 0.12
+      })
+
+      gsap.from('.hero-intro', {
+        y: 12,
+        opacity: 0,
+        duration: 0.8,
+        stagger: 0.12,
+        ease: 'power2.out',
+        delay: 0.2
+      })
+
+      gsap.from('.hero-bottom', {
+        opacity: 0,
+        y: 8,
+        duration: 0.7,
+        ease: 'power2.out',
+        delay: 0.7
+      })
+
+      gsap.to('.scroll-cue-arrow', {
+        y: 7,
+        duration: 0.7,
+        ease: 'power1.inOut',
+        repeat: -1,
+        yoyo: true
+      })
+
+      gsap.utils.toArray('.reveal').forEach((element) => {
+        gsap.fromTo(
+          element,
+          { y: 28, opacity: 0 },
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.85,
+            ease: 'power3.out',
+            scrollTrigger: {
+              trigger: element,
+              start: 'top 88%',
+              once: true
+            }
+          }
+        )
+      })
+
+      if (window.matchMedia('(min-width: 701px)').matches) {
+        gsap.utils
+          .toArray('.intro-image img, .project-image img')
+          .forEach((image) => {
+            gsap.fromTo(
+              image,
+              { yPercent: -2, scale: 1.04 },
+              {
+                yPercent: 2,
+                scale: 1.04,
+                ease: 'none',
+                scrollTrigger: {
+                  trigger: image.closest('.media'),
+                  start: 'top bottom',
+                  end: 'bottom top',
+                  scrub: 0.5
+                }
+              }
+            )
+          })
+      }
+
+    })
+
+    const refresh = () => ScrollTrigger.refresh()
+
+    window.addEventListener('load', refresh)
+
+    return () => {
+      window.removeEventListener('load', refresh)
+      ctx.revert()
+    }
+  }, [])
+
+  useEffect(() => {
+    let ticking = false
+
+    function pickSection() {
+      const sections = [
+        ...document.querySelectorAll('.home-page [data-section]')
+      ]
+      if (!sections.length) return
+
+      const header = document.querySelector('.site-header')
+      const marker =
+        (header ? header.getBoundingClientRect().height : 80) + 12
+      let current = sections[0]?.dataset.section || 'home'
+
+      for (const section of sections) {
+        if (section.getBoundingClientRect().top <= marker) {
+          current = section.dataset.section || current
+        }
+      }
+
+      const scrolledToBottom =
+        window.innerHeight + window.scrollY >=
+        document.documentElement.scrollHeight - 4
+      if (scrolledToBottom) {
+        current =
+          sections[sections.length - 1]?.dataset.section || current
+      }
+
+      syncHomeSection(resolveActiveHomeSection(current))
+    }
+
+    function onScroll() {
+      if (ticking) return
+      ticking = true
+      window.requestAnimationFrame(() => {
+        ticking = false
+        pickSection()
+      })
+    }
+
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+    pickSection()
+
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+    }
+  }, [])
+
+  const projectSource = Array.isArray(cmsProjects) ? cmsProjects : []
+
+  const visibleProjects = projectSource.filter(
+    (project) => filter === 'all' || project.status === filter
+  )
+
+  const [slidesPerView, setSlidesPerView] = useState(2)
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 700px)')
+    const update = () => setSlidesPerView(mq.matches ? 1 : 2)
+    update()
+    mq.addEventListener('change', update)
+    return () => mq.removeEventListener('change', update)
+  }, [])
+
+  const maxSlide = Math.max(0, visibleProjects.length - slidesPerView)
+
+  function scrollSliderTo(index) {
+    const viewport = sliderRef.current
+    if (!viewport) return
+    const card = viewport.querySelector('.project-card--slide')
+    if (!card) return
+    const gap = 22
+    const step = card.getBoundingClientRect().width + gap
+    viewport.scrollTo({ left: index * step, behavior: 'smooth' })
+  }
+
+  useEffect(() => {
+    setSlideIndex(0)
+    window.requestAnimationFrame(() => scrollSliderTo(0))
+  }, [filter, visibleProjects.length])
+
+  useEffect(() => {
+    setSlideIndex((index) => Math.min(index, maxSlide))
+  }, [maxSlide])
+
+  useEffect(() => {
+    window.requestAnimationFrame(() => scrollSliderTo(slideIndex))
+  }, [slideIndex, slidesPerView])
+
+  function goPrev() {
+    setSlideIndex((index) => Math.max(0, index - 1))
+  }
+
+  function goNext() {
+    setSlideIndex((index) => Math.min(maxSlide, index + 1))
+  }
+
+  useEffect(() => {
+    if (hash) {
+      window.requestAnimationFrame(() => scrollToSection(hash))
+    }
+    // Deep-link scroll once on mount
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  return (
+    <>
+      <main className="home-page">
+        <section className="hero" id="home" data-section="home">
+
+
+          <h1 className="hero-title" aria-label="46Spaces">
+            <img
+              className="hero-logo"
+              src="/assets/logo.png"
+              alt="46Spaces"
+            />
+          </h1>
+
+          <p className="hero-subtitle hero-intro">
+            Spaces, Redefined.
+          </p>
+
+          <div className="hero-bottom">
+       
+
+            <Link className="scroll-cue" to="/#about">
+              <span>Scroll to explore</span>
+              <span className="scroll-cue-arrow" aria-hidden="true">
+                <DownArrowIcon />
+              </span>
+            </Link>
+          </div>
+        </section>
+
+        <section className="section home-about" id="about" data-section="about">
+          <AboutStage embedded />
+
+          <div className="container intro-copy reveal about-story" style={{ maxWidth: 640 }}>
+            <p className="eyebrow">Our point of view</p>
+            <h2 className="section-heading">
+              Land is in our DNA. Every parcel we take on carries that forward.
+            </h2>
+            <div className="thin-rule" />
+            <p className="body-copy">
+            We create places that are thoughtfully designed and built to be lived in. Light, air, open green and a sense of calm - every layout begins with how life will unfold within it, and every detail is refined until it feels just right. That is the standard we hold every project to.
+            </p>
+          </div>
+
+          <div className="split-section about-values-wrap">
+            <div className="container">
+              <div className="split-heading reveal">
+                <p className="eyebrow">What we hold to</p>
+                <h2 className="section-heading">Three ideas that shape the work.</h2>
+              </div>
+              <div className="page-cards">
+                {ABOUT_VALUES.map((item) => (
+                  <article className="page-card reveal" key={item.number}>
+                    <span className="approach-number">{item.number}</span>
+                    <h3 className="form-title">{item.title}</h3>
+                    <p className="body-copy">{item.copy}</p>
+                  </article>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="container notes-grid reveal-group">
+            {ABOUT_NOTES.map((note) => (
+              <article className="reveal" key={note.title}>
+                <p className="eyebrow">{note.title}</p>
+                <p className="body-copy">{note.copy}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section
+          className="section projects-section"
+          id="projects"
+          data-section="projects"
+        >
+          <div className="container">
+            <div className="section-topline reveal">
+              <div>
+                <h2 className="section-heading">
+                  Where things stand, right now.
+                </h2>
+              </div>
+
+              <div
+                className="project-filters"
+                role="group"
+                aria-label="Filter projects"
+              >
+                {FILTERS.map((item) => (
+                  <button
+                    key={item.id}
+                    className={`filter-btn ${
+                      filter === item.id ? 'is-active' : ''
+                    }`}
+                    type="button"
+                    aria-pressed={filter === item.id}
+                    onClick={() => setFilter(item.id)}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="projects-slider-wrap reveal">
+              <div className="projects-slider-head">
+                <div className="projects-slider-controls" aria-label="Project carousel">
+                  <button
+                    type="button"
+                    className="slider-btn"
+                    onClick={goPrev}
+                    disabled={slideIndex <= 0}
+                    aria-label="Previous projects"
+                  >
+                    ←
+                  </button>
+                  <button
+                    type="button"
+                    className="slider-btn"
+                    onClick={goNext}
+                    disabled={slideIndex >= maxSlide || !visibleProjects.length}
+                    aria-label="Next projects"
+                  >
+                    →
+                  </button>
+                </div>
+              </div>
+
+              <div
+                className="projects-slider-viewport"
+                ref={sliderRef}
+                aria-busy={projectsLoading}
+              >
+                {projectsLoading ? (
+                  <p className="projects-slider-status body-copy">Loading projects…</p>
+                ) : visibleProjects.length ? (
+                  <div
+                    className="projects-slider-track"
+                    style={{ '--slides-visible': slidesPerView }}
+                  >
+                    {visibleProjects.map((project) => (
+                      <Link
+                        className="project-card project-card--slide"
+                        to={`/projects/${project.slug}`}
+                        key={project.slug}
+                      >
+                        <div className="media project-image">
+                          <img
+                            src={project.image}
+                            alt={project.alt || project.title}
+                            loading="lazy"
+                          />
+                        </div>
+
+                        <div className="project-meta">
+                          <div>
+                            <h3 className="project-title">{project.title}</h3>
+                            <p className="project-location">{project.location}</p>
+                          </div>
+
+                          <span className="project-status">{project.label}</span>
+
+                          <span className="project-arrow" aria-hidden="true">
+                            <ArrowIcon />
+                          </span>
+                          {project.summary ? (
+                            <p className="project-card-summary">{project.summary}</p>
+                          ) : null}
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="projects-slider-status body-copy">
+                    No projects in this category yet. Try another filter or check back soon.
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="mt-10 reveal">
+              <Link className="button" to="/#contact">
+                Discuss a project
+                <span className="button-arrow" aria-hidden="true">
+                  <ArrowIcon />
+                </span>
+              </Link>
+            </div>
+          </div>
+        </section>
+
+
+
+        <section
+          className="section split-section"
+          id="opportunities"
+          data-section="opportunities"
+        >
+          <div className="container">
+            <div className="split-heading reveal">
+              <p className="eyebrow">Open the conversation</p>
+
+              <h2 className="section-heading">
+                Bring land, or bring buyers.
+              </h2>
+
+              <p className="body-copy">
+                The best opportunities begin with the right conversation.
+                Tell us where you fit, and we’ll take it from there.
+              </p>
+            </div>
+
+            <div className="form-columns">
+              <div className="reveal">
+                <p className="eyebrow">For landowners</p>
+
+                <h3 className="form-title">
+                  Have land to bring forward?
+                </h3>
+
+                <p className="form-intro">
+                Share a few details about your property and what you'd like to achieve. Every enquiry is reviewed by our team and treated in confidence.
+                </p>
+
+                <EnquiryForm
+                  type="Landowner enquiry"
+                  className="form-stack"
+                  submitLabel="Submit land details"
+                  fields={(
+                    <>
+                      <div className="form-grid">
+                        <input
+                          className="field"
+                          name="name"
+                          placeholder="Your name"
+                          autoComplete="name"
+                          required
+                        />
+
+                        <input
+                          className="field"
+                          name="email"
+                          type="email"
+                          placeholder="Email address"
+                          autoComplete="email"
+                          required
+                        />
+                      </div>
+
+                      <input
+                        className="field"
+                        name="phone"
+                        type="tel"
+                        placeholder="Phone number"
+                        autoComplete="tel"
+                      />
+
+                      <input
+                        className="field"
+                        name="location"
+                        placeholder="Land location"
+                      />
+
+                      <select
+                        className="field"
+                        name="landType"
+                        aria-label="Land type"
+                        defaultValue=""
+                      >
+                        <option value="">Type of land</option>
+                        <option>Residential</option>
+                        <option>Commercial</option>
+                        <option>Agricultural</option>
+                        <option>Mixed use</option>
+                        <option>Other</option>
+                      </select>
+
+                      <textarea
+                        className="field"
+                        name="message"
+                        placeholder="Tell us a little about the property"
+                      />
+                    </>
+                  )}
+                />
+              </div>
+
+              <div className="reveal">
+                <p className="eyebrow">
+                  For channel partners & consultants
+                </p>
+
+                <h3 className="form-title">
+                  Have the right connection?
+                </h3>
+
+                <p className="form-intro">
+                  We work with people who understand the value of a good
+                  introduction. Tell us about your network, expertise or
+                  buyer requirement.
+                </p>
+
+                <EnquiryForm
+                  type="Channel partner enquiry"
+                  className="form-stack"
+                  submitLabel="Start a conversation"
+                  fields={(
+                    <>
+                      <div className="form-grid">
+                        <input
+                          className="field"
+                          name="name"
+                          placeholder="Your name"
+                          autoComplete="name"
+                          required
+                        />
+
+                        <input
+                          className="field"
+                          name="email"
+                          type="email"
+                          placeholder="Email address"
+                          autoComplete="email"
+                          required
+                        />
+                      </div>
+
+                      <input
+                        className="field"
+                        name="phone"
+                        type="tel"
+                        placeholder="Phone number"
+                        autoComplete="tel"
+                      />
+
+                      <select
+                        className="field"
+                        name="partnerType"
+                        aria-label="Partner type"
+                        defaultValue=""
+                      >
+                        <option value="">I am a…</option>
+                        <option>Channel partner</option>
+                        <option>Property consultant</option>
+                        <option>Buyer representative</option>
+                        <option>Investor</option>
+                        <option>Other</option>
+                      </select>
+
+                      <select
+                        className="field"
+                        name="interest"
+                        aria-label="Area of interest"
+                        defaultValue=""
+                      >
+                        <option value="">Area of interest</option>
+                        <option>Land sourcing</option>
+                        <option>Buyer introductions</option>
+                        <option>Development opportunities</option>
+                        <option>Investment partnership</option>
+                        <option>Other</option>
+                      </select>
+
+                      <textarea
+                        className="field"
+                        name="message"
+                        placeholder="Tell us how we could work together"
+                      />
+                    </>
+                  )}
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section
+          className="section"
+          id="approach"
+          data-section="approach"
+        >
+          <div className="container approach-grid">
+            <div className="approach-intro reveal">
+              <p className="eyebrow">The way we work</p>
+
+              <h2 className="section-heading">
+                Build spaces with us.
+              </h2>
+
+              <p className="body-copy" style={{ marginTop: 22 }}>
+                We bring people, place and possibility together. A considered
+                process helps good opportunities become clear, practical
+                next steps.
+              </p>
+
+              <Link className="button mt-8" to="/#contact">
+                Work with 46Spaces
+                <span className="button-arrow" aria-hidden="true">
+                  <ArrowIcon />
+                </span>
+              </Link>
+            </div>
+
+            <div className="approach-list">
+              <article className="approach-item reveal">
+                <span className="approach-number">01</span>
+
+                <div>
+                  <h3 className="approach-title">
+                  Grounded in the land
+                  </h3>
+
+                  <p className="body-copy">
+                  Clear title and approvals come first. Then we let the site's light, levels and landscape shape a design that belongs exactly where it stands.
+                  </p>
+                </div>
+              </article>
+
+              <article className="approach-item reveal">
+                <span className="approach-number">02</span>
+
+                <div>
+                  <h3 className="approach-title">
+                  Designed for living
+                  </h3>
+
+                  <p className="body-copy">
+                  Layouts that flow, open green spaces and amenities that matter — every plan is crafted around comfort, community and everyday ease.
+                  </p>
+                </div>
+              </article>
+
+              <article className="approach-item reveal">
+                <span className="approach-number">03</span>
+
+                <div>
+                  <h3 className="approach-title">
+                  Built to last
+                  </h3>
+
+                  <p className="body-copy">
+                  Quality materials, careful craftsmanship and transparent progress — delivered with the same care from the first conversation to handover.
+                  </p>
+                </div>
+              </article>
+            </div>
+          </div>
+        </section>
+
+        <ContactSection siteSettings={siteSettings} />
+      </main>
+    </>
+  )
+}

@@ -1,0 +1,7 @@
+{
+  "plugins": ["react", "unicorn"],
+  "categories": {
+    "correctness": "warn"
+  },
+  "rules": {}
+}
