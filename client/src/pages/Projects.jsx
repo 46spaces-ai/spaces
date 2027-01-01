@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react'
 import PageHero from '../components/PageHero.jsx'
 import { mapPublicProjects } from '../lib/projects.js'
@@ -12,18 +13,27 @@ const FILTERS = [
   { id: 'completed', label: 'Completed' }
 ]
 
+const STATUS_ORDER = {
+  ongoing: 1,
+  launching: 2,
+  completed: 3
+}
+
 export default function Projects() {
   const { path } = useRouter()
   const [filter, setFilter] = useState('all')
+
   const [cmsProjects, setCmsProjects] = useState(() => {
     try {
       const cached = localStorage.getItem('46spaces_public_projects')
         || sessionStorage.getItem('46spaces_public_projects')
+
       return cached ? mapPublicProjects(JSON.parse(cached)) : []
     } catch {
       return []
     }
   })
+
   const [hasCachedProjects] = useState(() => {
     try {
       return Boolean(
@@ -34,6 +44,7 @@ export default function Projects() {
       return false
     }
   })
+
   const [loading, setLoading] = useState(() => !hasCachedProjects)
   const [loadError, setLoadError] = useState('')
 
@@ -41,14 +52,10 @@ export default function Projects() {
     const controller = new AbortController()
 
     async function loadProjects() {
-      // Keep cached projects visible. Only show the loading state on a
-      // genuinely empty first visit; refresh silently in the background.
       if (!hasCachedProjects) setLoading(true)
       setLoadError('')
 
       try {
-        // The API sends public cache headers, so the browser can reuse
-        // the response instead of forcing a fresh request on every visit.
         const response = await fetch('/api/projects', {
           signal: controller.signal
         })
@@ -59,12 +66,18 @@ export default function Projects() {
 
         const rows = await response.json()
         const safeRows = Array.isArray(rows) ? rows : []
+
+        if (controller.signal.aborted) return
+
         setCmsProjects(mapPublicProjects(safeRows))
+
         try {
           const serialized = JSON.stringify(safeRows)
           localStorage.setItem('46spaces_public_projects', serialized)
           sessionStorage.setItem('46spaces_public_projects', serialized)
-        } catch { /* Storage is optional. */ }
+        } catch {
+          // Storage is optional.
+        }
       } catch (error) {
         if (error.name !== 'AbortError' && !hasCachedProjects) {
           setLoadError(error.message || 'Projects could not be loaded.')
@@ -81,7 +94,14 @@ export default function Projects() {
 
   useReveal(path)
 
-  const visibleProjects = cmsProjects.filter(
+  const sortedProjects = [...cmsProjects].sort((a, b) => {
+    const priorityA = STATUS_ORDER[a.status] ?? 99
+    const priorityB = STATUS_ORDER[b.status] ?? 99
+
+    return priorityA - priorityB
+  })
+
+  const visibleProjects = sortedProjects.filter(
     (project) => filter === 'all' || project.status === filter
   )
 
@@ -131,7 +151,7 @@ export default function Projects() {
             </p>
           ) : visibleProjects.length ? (
             <div className="projects-grid">
-              {visibleProjects.map((project) => (
+              {visibleProjects.map((project, index) => (
                 <Link
                   className="project-card reveal"
                   to={`/projects/${project.slug}`}
@@ -140,8 +160,9 @@ export default function Projects() {
                   <div className="media project-image">
                     <img
                       src={project.image}
-                      alt={project.alt}
-                      loading="lazy"
+                      alt={project.alt || project.title}
+                      loading={index < 2 ? 'eager' : 'lazy'}
+                      fetchPriority={index === 0 ? 'high' : 'auto'}
                       decoding="async"
                     />
                   </div>
@@ -157,8 +178,11 @@ export default function Projects() {
                     <span className="project-arrow" aria-hidden="true">
                       <ArrowIcon />
                     </span>
+
                     {project.summary ? (
-                      <p className="project-card-summary">{project.summary}</p>
+                      <p className="project-card-summary">
+                        {project.summary}
+                      </p>
                     ) : null}
                   </div>
                 </Link>

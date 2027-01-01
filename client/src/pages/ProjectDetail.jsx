@@ -24,27 +24,27 @@ export default function ProjectDetail() {
   const [projectsLoading, setProjectsLoading] = useState(true)
 
   useEffect(() => {
-    let isMounted = true
+    const controller = new AbortController()
 
-    fetch('/api/projects', { cache: 'no-store' })
+    fetch('/api/projects', { signal: controller.signal })
       .then((response) => (response.ok ? response.json() : []))
       .then((rows) => {
-        if (isMounted) {
+        if (!controller.signal.aborted) {
           setCmsProjects(Array.isArray(rows) ? rows : [])
         }
       })
-      .catch(() => {
-        if (isMounted) {
+      .catch((error) => {
+        if (error.name !== 'AbortError' && !controller.signal.aborted) {
           setCmsProjects([])
         }
       })
       .finally(() => {
-        if (isMounted) setProjectsLoading(false)
+        if (!controller.signal.aborted) {
+          setProjectsLoading(false)
+        }
       })
 
-    return () => {
-      isMounted = false
-    }
+    return () => controller.abort()
   }, [])
 
   const cmsProject = Array.isArray(cmsProjects)
@@ -129,14 +129,16 @@ export default function ProjectDetail() {
           </header>
 
           {images.length > 0 && (
-            <div
-              className={`project-gallery${
-                images.length === 1 ? ' project-gallery--single' : ''
-              }`}
-              aria-label="Project images"
-            >
-              {images.map((src) => (
-                <img key={src} src={src} alt={project.alt || project.title} />
+            <div className="project-gallery" aria-label="Project images">
+              {images.map((src, index) => (
+                <div className="project-gallery-slide" key={src}>
+                  <img
+                    src={src}
+                    alt={`${project.alt || project.title} - Image ${index + 1}`}
+                    loading={index === 0 ? 'eager' : 'lazy'}
+                    decoding="async"
+                  />
+                </div>
               ))}
             </div>
           )}
