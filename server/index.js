@@ -1704,7 +1704,9 @@ const projects = isHomePage || isProjectDetailPage
   ? await listProjects({ publishedOnly: true })
   : []
 
-      if (hasSsrBuild) {
+      const isAdminPage = /^\/admin(?:\/|$)/.test(req.path)
+
+if (hasSsrBuild && !isAdminPage) {
         const { render } = await getSsrModule()
 
         const result = render(
@@ -1724,11 +1726,11 @@ template = template.replace(
   '<div id="root"><!--ssr-outlet--></div>',
   `<div id="root">${result.html}</div>${initialDataScript}`
 )
-      } else {
-        console.warn(
-          'SSR bundle not found. Falling back to the client-rendered app.'
-        )
-      }
+} else if (!hasSsrBuild) {
+  console.warn(
+    'SSR bundle not found. Falling back to the client-rendered app.'
+  )
+}
 
       res.status(200).type('html').send(template)
     } catch (error) {
