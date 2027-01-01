@@ -21,42 +21,16 @@ function websiteHref(value) {
     : `https://${website}`
 }
 
-export default function ProjectDetail() {
+export default function ProjectDetail({ initialProjects = [] }) {
   const { path, navigate } = useRouter()
   const slug = path.split('/')[2]
 
-  const [cmsProjects, setCmsProjects] = useState(null)
-  const [projectsLoading, setProjectsLoading] = useState(true)
   const [activeImageIndex, setActiveImageIndex] = useState(0)
 
   const activeThumbnailRef = useRef(null)
 
-  useEffect(() => {
-    const controller = new AbortController()
-
-    fetch('/api/projects', { signal: controller.signal })
-      .then((response) => (response.ok ? response.json() : []))
-      .then((rows) => {
-        if (!controller.signal.aborted) {
-          setCmsProjects(Array.isArray(rows) ? rows : [])
-        }
-      })
-      .catch((error) => {
-        if (error.name !== 'AbortError' && !controller.signal.aborted) {
-          setCmsProjects([])
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) {
-          setProjectsLoading(false)
-        }
-      })
-
-    return () => controller.abort()
-  }, [])
-
-  const cmsProject = Array.isArray(cmsProjects)
-    ? cmsProjects.find((item) => item.slug === slug)
+  const cmsProject = Array.isArray(initialProjects)
+    ? initialProjects.find((item) => item.slug === slug)
     : null
 
   const project = mapPublicProject(cmsProject)
@@ -114,18 +88,6 @@ export default function ProjectDetail() {
     }
 
     navigate('/#projects')
-  }
-
-  if (projectsLoading || cmsProjects === null) {
-    return (
-      <main className="project-detail">
-        <section className="section project-detail-main">
-          <div className="container">
-            <p className="body-copy">Loading project...</p>
-          </div>
-        </section>
-      </main>
-    )
   }
 
   if (!project) {

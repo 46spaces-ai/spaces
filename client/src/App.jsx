@@ -88,7 +88,7 @@ function AppRoutes({ initialProjects = [] }) {
         maintenanceMode={maintenance.active}
         maintenanceMessage={maintenance.message}
       >
-        <ProjectDetail />
+        <ProjectDetail initialProjects={initialProjects} />
       </Layout>
     )
   }

@@ -1696,9 +1696,13 @@ if (hasClientBuild) {
       let template = await fs.promises.readFile(htmlPath, 'utf8')
 
       // Fetch published projects on the server for the homepage.
-      const projects = req.path === '/'
-        ? await listProjects({ publishedOnly: true })
-        : []
+const isHomePage = req.path === '/'
+
+const isProjectDetailPage = /^\/projects\/[^/]+\/?$/.test(req.path)
+
+const projects = isHomePage || isProjectDetailPage
+  ? await listProjects({ publishedOnly: true })
+  : []
 
       if (hasSsrBuild) {
         const { render } = await getSsrModule()
