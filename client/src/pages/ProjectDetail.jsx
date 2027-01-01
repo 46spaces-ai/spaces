@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowIcon } from '../components/Icons.jsx'
 import { mapPublicProject } from '../lib/projects.js'
 import { useRouter } from '../lib/router.jsx'
@@ -22,6 +22,9 @@ export default function ProjectDetail() {
 
   const [cmsProjects, setCmsProjects] = useState(null)
   const [projectsLoading, setProjectsLoading] = useState(true)
+  const [activeImageIndex, setActiveImageIndex] = useState(0)
+
+  const activeThumbnailRef = useRef(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -52,6 +55,21 @@ export default function ProjectDetail() {
     : null
 
   const project = mapPublicProject(cmsProject)
+  const images = project ? projectImages(project) : []
+  const activeImage = images[activeImageIndex] || images[0]
+  const website = websiteHref(project?.websiteUrl)
+
+  useEffect(() => {
+    setActiveImageIndex(0)
+  }, [slug])
+
+  useEffect(() => {
+    activeThumbnailRef.current?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'nearest',
+      inline: 'center'
+    })
+  }, [activeImageIndex])
 
   useEffect(() => {
     if (!project) {
@@ -72,12 +90,33 @@ export default function ProjectDetail() {
     meta.content = project.summary || project.description || ''
   }, [project])
 
+  function showPreviousImage() {
+    setActiveImageIndex((current) =>
+      current === 0 ? images.length - 1 : current - 1
+    )
+  }
+
+  function showNextImage() {
+    setActiveImageIndex((current) =>
+      current === images.length - 1 ? 0 : current + 1
+    )
+  }
+
+  function goBack() {
+    if (window.history.length > 1) {
+      window.history.back()
+      return
+    }
+
+    navigate('/#projects')
+  }
+
   if (projectsLoading || cmsProjects === null) {
     return (
       <main className="project-detail">
         <section className="section project-detail-main">
           <div className="container">
-            <p className="body-copy">Loading project…</p>
+            <p className="body-copy">Loading project...</p>
           </div>
         </section>
       </main>
@@ -102,16 +141,6 @@ export default function ProjectDetail() {
 
   const summary = project.summary || ''
   const description = project.description || ''
-  const images = projectImages(project)
-  const website = websiteHref(project.websiteUrl)
-
-  function goBack() {
-    if (window.history.length > 1) {
-      window.history.back()
-      return
-    }
-    navigate('/#projects')
-  }
 
   return (
     <main className="project-detail">
@@ -129,17 +158,89 @@ export default function ProjectDetail() {
           </header>
 
           {images.length > 0 && (
-            <div className="project-gallery" aria-label="Project images">
-              {images.map((src, index) => (
-                <div className="project-gallery-slide" key={src}>
-                  <img
-                    src={src}
-                    alt={`${project.alt || project.title} - Image ${index + 1}`}
-                    loading={index === 0 ? 'eager' : 'lazy'}
-                    decoding="async"
-                  />
+            <div className="project-image-gallery">
+              <div className="project-main-image">
+                <img
+                  src={activeImage}
+                  alt={`${project.alt || project.title} - Image ${activeImageIndex + 1}`}
+                  loading="eager"
+                  fetchPriority="high"
+                  decoding="async"
+                />
+
+                {images.length > 1 && (
+                  <>
+                    <button
+                      className="project-main-arrow project-main-arrow--prev"
+                      type="button"
+                      onClick={showPreviousImage}
+                      aria-label="Previous image"
+                    >
+                      &#10094;
+                    </button>
+
+                    <button
+                      className="project-main-arrow project-main-arrow--next"
+                      type="button"
+                      onClick={showNextImage}
+                      aria-label="Next image"
+                    >
+                      &#10095;
+                    </button>
+                  </>
+                )}
+              </div>
+
+              {images.length > 1 && (
+                <div className="project-thumbnail-gallery">
+                  <button
+                    className="project-thumbnail-arrow"
+                    type="button"
+                    onClick={showPreviousImage}
+                    aria-label="Previous thumbnails"
+                  >
+                    &#10094;
+                  </button>
+
+                  <div className="project-thumbnail-viewport">
+                    <div className="project-thumbnail-track">
+                      {images.map((src, index) => (
+                        <button
+                          key={`${src}-${index}`}
+                          ref={
+                            activeImageIndex === index
+                              ? activeThumbnailRef
+                              : null
+                          }
+                          className={`project-thumbnail ${
+                            activeImageIndex === index ? 'is-active' : ''
+                          }`}
+                          type="button"
+                          onClick={() => setActiveImageIndex(index)}
+                          aria-label={`Show image ${index + 1}`}
+                          aria-pressed={activeImageIndex === index}
+                        >
+                          <img
+                            src={src}
+                            alt={`${project.title} thumbnail ${index + 1}`}
+                            loading="lazy"
+                            decoding="async"
+                          />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <button
+                    className="project-thumbnail-arrow"
+                    type="button"
+                    onClick={showNextImage}
+                    aria-label="Next thumbnails"
+                  >
+                    &#10095;
+                  </button>
                 </div>
-              ))}
+              )}
             </div>
           )}
 
