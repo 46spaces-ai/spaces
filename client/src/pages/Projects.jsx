@@ -1,7 +1,11 @@
 
 import { useEffect, useState } from 'react'
 import PageHero from '../components/PageHero.jsx'
-import { mapPublicProjects } from '../lib/projects.js'
+import {
+  getCachedProjects,
+  getPublicProjects,
+  subscribeToProjects
+} from '../lib/projects.js'
 import { Link, useRouter } from '../lib/router.jsx'
 import { ArrowIcon } from '../components/Icons.jsx'
 import useReveal from '../hooks/useReveal.js'
@@ -21,80 +25,57 @@ const STATUS_ORDER = {
 
 export default function Projects() {
   const { path } = useRouter()
+
   const [filter, setFilter] = useState('all')
 
-  const [cmsProjects, setCmsProjects] = useState(() => {
-    try {
-      const cached = localStorage.getItem('46spaces_public_projects')
-        || sessionStorage.getItem('46spaces_public_projects')
+  const [cmsProjects, setCmsProjects] = useState(
+    () => getCachedProjects()
+  )
 
-      return cached ? mapPublicProjects(JSON.parse(cached)) : []
-    } catch {
-      return []
-    }
-  })
+  const [loading, setLoading] = useState(
+    () => !getCachedProjects()
+  )
 
-  const [hasCachedProjects] = useState(() => {
-    try {
-      return Boolean(
-        localStorage.getItem('46spaces_public_projects')
-        || sessionStorage.getItem('46spaces_public_projects')
-      )
-    } catch {
-      return false
-    }
-  })
-
-  const [loading, setLoading] = useState(() => !hasCachedProjects)
   const [loadError, setLoadError] = useState('')
 
   useEffect(() => {
-    const controller = new AbortController()
+    let active = true
 
-    async function loadProjects() {
-      if (!hasCachedProjects) setLoading(true)
-      setLoadError('')
-
-      try {
-        const response = await fetch('/api/projects', {
-          signal: controller.signal
-        })
-
-        if (!response.ok) {
-          throw new Error('Projects could not be loaded. Please try again later.')
-        }
-
-        const rows = await response.json()
-        const safeRows = Array.isArray(rows) ? rows : []
-
-        if (controller.signal.aborted) return
-
-        setCmsProjects(mapPublicProjects(safeRows))
-
-        try {
-          const serialized = JSON.stringify(safeRows)
-          localStorage.setItem('46spaces_public_projects', serialized)
-          sessionStorage.setItem('46spaces_public_projects', serialized)
-        } catch {
-          // Storage is optional.
-        }
-      } catch (error) {
-        if (error.name !== 'AbortError' && !hasCachedProjects) {
-          setLoadError(error.message || 'Projects could not be loaded.')
-        }
-      } finally {
-        if (!controller.signal.aborted) setLoading(false)
+    const unsubscribe = subscribeToProjects((projects) => {
+      if (active) {
+        setCmsProjects(projects)
+        setLoading(false)
+        setLoadError('')
       }
+    })
+
+    getPublicProjects()
+      .then((projects) => {
+        if (active) {
+          setCmsProjects(projects)
+          setLoading(false)
+          setLoadError('')
+        }
+      })
+      .catch((error) => {
+        if (active && !getCachedProjects()) {
+          setLoadError(
+            error.message || 'Projects could not be loaded. Please try again later.'
+          )
+          setCmsProjects([])
+          setLoading(false)
+        }
+      })
+
+    return () => {
+      active = false
+      unsubscribe()
     }
-
-    loadProjects()
-
-    return () => controller.abort()
   }, [])
 
   useReveal(path)
 
-  const sortedProjects = [...cmsProjects].sort((a, b) => {
+  const sortedProjects = [...(cmsProjects || [])].sort((a, b) => {
     const priorityA = STATUS_ORDER[a.status] ?? 99
     const priorityB = STATUS_ORDER[b.status] ?? 99
 
@@ -117,7 +98,9 @@ export default function Projects() {
         <div className="container">
           <div className="section-topline reveal">
             <div>
-              <h2 className="section-heading">A considered shortlist.</h2>
+              <h2 className="section-heading">
+                A considered shortlist.
+              </h2>
             </div>
 
             <div
@@ -141,8 +124,8 @@ export default function Projects() {
             </div>
           </div>
 
-          {loading ? (
-            <p className="projects-loading" role="status" aria-live="polite">
+          {loading && !cmsProjects ? (
+            <p className="projects-loading" role="status">
               Loading projects...
             </p>
           ) : loadError ? (
@@ -169,11 +152,18 @@ export default function Projects() {
 
                   <div className="project-meta">
                     <div>
-                      <h3 className="project-title">{project.title}</h3>
-                      <p className="project-location">{project.location}</p>
+                      <h3 className="project-title">
+                        {project.title}
+                      </h3>
+
+                      <p className="project-location">
+                        {project.location}
+                      </p>
                     </div>
 
-                    <span className="project-status">{project.label}</span>
+                    <span className="project-status">
+                      {project.label}
+                    </span>
 
                     <span className="project-arrow" aria-hidden="true">
                       <ArrowIcon />
@@ -197,6 +187,7 @@ export default function Projects() {
           <div className="mt-10 reveal">
             <Link className="button" to="/contact">
               Discuss a project
+
               <span className="button-arrow" aria-hidden="true">
                 <ArrowIcon />
               </span>

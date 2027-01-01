@@ -13,7 +13,11 @@ import {
   syncHomeSection,
   useRouter
 } from '../lib/router.jsx'
-import { mapPublicProjects } from '../lib/projects.js'
+import {
+  getCachedProjects,
+  getPublicProjects,
+  subscribeToProjects
+} from '../lib/projects.js'
 
 const FILTERS = [
   { id: 'all', label: 'All projects' },
@@ -31,55 +35,90 @@ const STATUS_ORDER = {
 
 export default function Home() {
   const { scrollToSection, hash } = useRouter()
+
   const [filter, setFilter] = useState('all')
   const [slideIndex, setSlideIndex] = useState(0)
-  const [cmsProjects, setCmsProjects] = useState(null)
-  const [projectsLoading, setProjectsLoading] = useState(true)
+
+  const [cmsProjects, setCmsProjects] = useState(
+    () => getCachedProjects()
+  )
+
+  const [projectsLoading, setProjectsLoading] = useState(
+    () => !getCachedProjects()
+  )
+
   const sliderRef = useRef(null)
 
   const [siteSettings, setSiteSettings] = useState({})
 
+  // Load shared projects and subscribe to cache updates.
   useEffect(() => {
-    fetch('/api/projects', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : []))
-      .then((rows) => {
-        if (Array.isArray(rows)) {
-          setCmsProjects(mapPublicProjects(rows))
-        } else {
-          setCmsProjects([])
+    let active = true
+
+    const unsubscribe = subscribeToProjects((projects) => {
+      if (active) {
+        setCmsProjects(projects)
+        setProjectsLoading(false)
+      }
+    })
+
+    getPublicProjects()
+      .then((projects) => {
+        if (active) {
+          setCmsProjects(projects)
+          setProjectsLoading(false)
         }
       })
-      .catch(() => setCmsProjects([]))
-      .finally(() => setProjectsLoading(false))
+      .catch(() => {
+        if (active && !getCachedProjects()) {
+          setCmsProjects([])
+          setProjectsLoading(false)
+        }
+      })
+
+    return () => {
+      active = false
+      unsubscribe()
+    }
+  }, [])
+
+  // Load website settings.
+  useEffect(() => {
+    let active = true
 
     fetch('/api/settings', { cache: 'no-store' })
       .then((response) => response.ok ? response.json() : null)
       .then((data) => {
-        if (data) {
-          setSiteSettings((current) => ({ ...current, ...data }))
+        if (!active || !data) return
 
-          if (data.seoTitle) {
-            document.title = data.seoTitle
+        setSiteSettings((current) => ({ ...current, ...data }))
+
+        if (data.seoTitle) {
+          document.title = data.seoTitle
+        }
+
+        if (data.seoDescription) {
+          let meta = document.querySelector(
+            'meta[name="description"]'
+          )
+
+          if (!meta) {
+            meta = document.createElement('meta')
+            meta.name = 'description'
+            document.head.appendChild(meta)
           }
 
-          if (data.seoDescription) {
-            let meta = document.querySelector(
-              'meta[name="description"]'
-            )
-
-            if (!meta) {
-              meta = document.createElement('meta')
-              meta.name = 'description'
-              document.head.appendChild(meta)
-            }
-
-            meta.content = data.seoDescription
-          }
+          meta.content = data.seoDescription
         }
       })
       .catch(() => {})
+
+    return () => {
+      active = false
+    }
   }, [])
 
+  // GSAP animations.
   useEffect(() => {
     const reducedMotion = window.matchMedia(
       '(prefers-reduced-motion: reduce)'
@@ -174,6 +213,7 @@ export default function Home() {
     }
   }, [])
 
+  // Active home section tracking.
   useEffect(() => {
     let ticking = false
 
@@ -181,11 +221,14 @@ export default function Home() {
       const sections = [
         ...document.querySelectorAll('.home-page [data-section]')
       ]
+
       if (!sections.length) return
 
       const header = document.querySelector('.site-header')
+
       const marker =
         (header ? header.getBoundingClientRect().height : 80) + 12
+
       let current = sections[0]?.dataset.section || 'home'
 
       for (const section of sections) {
@@ -208,7 +251,9 @@ export default function Home() {
 
     function onScroll() {
       if (ticking) return
+
       ticking = true
+
       window.requestAnimationFrame(() => {
         ticking = false
         pickSection()
@@ -217,6 +262,7 @@ export default function Home() {
 
     window.addEventListener('scroll', onScroll, { passive: true })
     window.addEventListener('resize', onScroll)
+
     pickSection()
 
     return () => {
@@ -226,8 +272,9 @@ export default function Home() {
   }, [])
 
   // Sort projects by status priority.
-  // Original order is preserved for projects with the same status.
-  const projectSource = Array.isArray(cmsProjects) ? cmsProjects : []
+  const projectSource = Array.isArray(cmsProjects)
+    ? cmsProjects
+    : []
 
   const sortedProjects = [...projectSource].sort((a, b) => {
     const priorityA = STATUS_ORDER[a.status] ?? 99
@@ -236,7 +283,7 @@ export default function Home() {
     return priorityA - priorityB
   })
 
-  // Apply selected category filter after sorting.
+  // Apply selected category filter.
   const visibleProjects = sortedProjects.filter(
     (project) => filter === 'all' || project.status === filter
   )
@@ -245,29 +292,42 @@ export default function Home() {
 
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 700px)')
+
     const update = () => setSlidesPerView(mq.matches ? 1 : 2)
+
     update()
+
     mq.addEventListener('change', update)
+
     return () => mq.removeEventListener('change', update)
   }, [])
 
-  const maxSlide = Math.max(0, visibleProjects.length - slidesPerView)
+  const maxSlide = Math.max(
+    0,
+    visibleProjects.length - slidesPerView
+  )
 
   function scrollSliderTo(index) {
     const viewport = sliderRef.current
+
     if (!viewport) return
 
     const card = viewport.querySelector('.project-card--slide')
+
     if (!card) return
 
     const gap = 22
     const step = card.getBoundingClientRect().width + gap
 
-    viewport.scrollTo({ left: index * step, behavior: 'smooth' })
+    viewport.scrollTo({
+      left: index * step,
+      behavior: 'smooth'
+    })
   }
 
   useEffect(() => {
     setSlideIndex(0)
+
     window.requestAnimationFrame(() => scrollSliderTo(0))
   }, [filter, visibleProjects.length])
 
@@ -287,11 +347,12 @@ export default function Home() {
     setSlideIndex((index) => Math.min(maxSlide, index + 1))
   }
 
+  // Deep-link scroll once on mount.
   useEffect(() => {
     if (hash) {
       window.requestAnimationFrame(() => scrollToSection(hash))
     }
-    // Deep-link scroll once on mount
+
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -321,7 +382,11 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="section home-about" id="about" data-section="about">
+        <section
+          className="section home-about"
+          id="about"
+          data-section="about"
+        >
           <AboutStage embedded />
 
           <div
@@ -329,10 +394,13 @@ export default function Home() {
             style={{ maxWidth: 640 }}
           >
             <p className="eyebrow">Our point of view</p>
+
             <h2 className="section-heading">
               Land is in our DNA. Every parcel we take on carries that forward.
             </h2>
+
             <div className="thin-rule" />
+
             <p className="body-copy">
               We create places that are thoughtfully designed and built to be lived in. Light, air, open green and a sense of calm - every layout begins with how life will unfold within it, and every detail is refined until it feels just right. That is the standard we hold every project to.
             </p>
@@ -342,13 +410,23 @@ export default function Home() {
             <div className="container">
               <div className="split-heading reveal">
                 <p className="eyebrow">What we hold to</p>
-                <h2 className="section-heading">Three ideas that shape the work.</h2>
+                <h2 className="section-heading">
+                  Three ideas that shape the work.
+                </h2>
               </div>
+
               <div className="page-cards">
                 {ABOUT_VALUES.map((item) => (
-                  <article className="page-card reveal" key={item.number}>
-                    <span className="approach-number">{item.number}</span>
+                  <article
+                    className="page-card reveal"
+                    key={item.number}
+                  >
+                    <span className="approach-number">
+                      {item.number}
+                    </span>
+
                     <h3 className="form-title">{item.title}</h3>
+
                     <p className="body-copy">{item.copy}</p>
                   </article>
                 ))}
@@ -382,7 +460,7 @@ export default function Home() {
               <div
                 className="project-filters"
                 role="group"
-                aria-label="Filter projects"
+                aria-label="Project filters"
               >
                 {FILTERS.map((item) => (
                   <button
@@ -415,11 +493,15 @@ export default function Home() {
                   >
                     ←
                   </button>
+
                   <button
                     type="button"
                     className="slider-btn"
                     onClick={goNext}
-                    disabled={slideIndex >= maxSlide || !visibleProjects.length}
+                    disabled={
+                      slideIndex >= maxSlide ||
+                      !visibleProjects.length
+                    }
                     aria-label="Next projects"
                   >
                     →
@@ -432,7 +514,7 @@ export default function Home() {
                 ref={sliderRef}
                 aria-busy={projectsLoading}
               >
-                {projectsLoading ? (
+                {projectsLoading && !cmsProjects ? (
                   <p className="projects-slider-status body-copy">
                     Loading projects…
                   </p>
@@ -441,7 +523,7 @@ export default function Home() {
                     className="projects-slider-track"
                     style={{ '--slides-visible': slidesPerView }}
                   >
-                    {visibleProjects.map((project) => (
+                    {visibleProjects.map((project, index) => (
                       <Link
                         className="project-card project-card--slide"
                         to={`/projects/${project.slug}`}
@@ -451,19 +533,31 @@ export default function Home() {
                           <img
                             src={project.image}
                             alt={project.alt || project.title}
-                            loading="lazy"
+                            loading={index < 2 ? 'eager' : 'lazy'}
+                            fetchPriority={index === 0 ? 'high' : 'auto'}
+                            decoding="async"
                           />
                         </div>
 
                         <div className="project-meta">
                           <div>
-                            <h3 className="project-title">{project.title}</h3>
-                            <p className="project-location">{project.location}</p>
+                            <h3 className="project-title">
+                              {project.title}
+                            </h3>
+
+                            <p className="project-location">
+                              {project.location}
+                            </p>
                           </div>
 
-                          <span className="project-status">{project.label}</span>
+                          <span className="project-status">
+                            {project.label}
+                          </span>
 
-                          <span className="project-arrow" aria-hidden="true">
+                          <span
+                            className="project-arrow"
+                            aria-hidden="true"
+                          >
                             <ArrowIcon />
                           </span>
 
