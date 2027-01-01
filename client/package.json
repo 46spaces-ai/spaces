@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "npm run build:client && npm run build:ssr",
+    "build:client": "vite build",
+    "build:ssr": "vite build --ssr src/entry-server.jsx --outDir dist/server",
     "lint": "oxlint",
     "preview": "vite preview"
   },
@@ -14,7 +16,8 @@
     "lucide-react": "^1.66.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "spaces": "file:.."
+    "spaces": "file:..",
+    "spaces-server": "file:../server"
   },
   "devDependencies": {
     "@types/react": "^19.3.0",

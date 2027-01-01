@@ -5,7 +5,7 @@ import cors from 'cors'
 import path from 'path'
 import fs from 'fs'
 import crypto from 'crypto'
-import { fileURLToPath } from 'url'
+import { fileURLToPath, pathToFileURL } from 'url'
 import prisma, { ensureSchemaCompat, listProjects } from './lib/prisma.js'
 import {
   passwordRecord,
@@ -30,7 +30,21 @@ const app = express()
 const PORT = process.env.PORT || 5000
 
 const UPLOAD_DIR = path.join(__dirname, '..', 'client', 'public', 'uploads')
-const CLIENT_DIST = path.join(__dirname, '..', 'client', 'dist')
+const CLIENT_DIST = path.join(__dirname, '..', 'client', 'dist', 'client')
+const SSR_ENTRY = path.join(__dirname, '..', 'client', 'dist', 'server', 'entry-server.js')
+
+let ssrModulePromise = null
+
+async function getSsrModule() {
+  if (!ssrModulePromise) {
+    ssrModulePromise = import(pathToFileURL(SSR_ENTRY).href).catch((error) => {
+      ssrModulePromise = null
+      throw error
+    })
+  }
+
+  return ssrModulePromise
+}
 
 function resolveSessionSecret() {
   if (process.env.ADMIN_SESSION_SECRET) return process.env.ADMIN_SESSION_SECRET
@@ -1644,48 +1658,106 @@ app.use((req, _res, next) => {
 })
 
 app.use('/uploads', express.static(UPLOAD_DIR))
+// Serve the frontend with server-side rendering.
+const hasClientBuild = fs.existsSync(
+  path.join(CLIENT_DIST, 'index.html')
+)
 
-// Serve the SPA only when the frontend build exists on this server.
-// On split deployments (API and frontend hosted separately), API routes remain
-// available and a missing client/dist directory no longer causes ENOENT.
-const hasClientBuild = fs.existsSync(path.join(CLIENT_DIST, 'index.html'))
+const hasSsrBuild = fs.existsSync(SSR_ENTRY)
 
 if (hasClientBuild) {
   app.use(
     express.static(CLIENT_DIST, {
+      index: false,
       setHeaders(res, filePath) {
         if (filePath.endsWith('index.html')) {
-          res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate')
+          res.setHeader(
+            'Cache-Control',
+            'no-cache, no-store, must-revalidate'
+          )
         } else if (filePath.includes(`${path.sep}assets${path.sep}`)) {
-          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable')
+          res.setHeader(
+            'Cache-Control',
+            'public, max-age=31536000, immutable'
+          )
         }
       }
     })
   )
 
-  app.get(/.*/, (_req, res, next) => {
-    res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate')
-    res.sendFile(path.join(CLIENT_DIST, 'index.html'), (error) => {
-      if (error) next(error)
-    })
+  app.get(/.*/, async (req, res, next) => {
+    try {
+      res.setHeader(
+        'Cache-Control',
+        'no-cache, no-store, must-revalidate'
+      )
+
+      const htmlPath = path.join(CLIENT_DIST, 'index.html')
+      let template = await fs.promises.readFile(htmlPath, 'utf8')
+
+      // Fetch published projects on the server for the homepage.
+      const projects = req.path === '/'
+        ? await listProjects({ publishedOnly: true })
+        : []
+
+      if (hasSsrBuild) {
+        const { render } = await getSsrModule()
+
+        const result = render(
+          req.originalUrl || req.url,
+          projects
+        )
+
+        const safeProjects = JSON.stringify(result.initialProjects)
+          .replace(/</g, '\\u003c')
+          .replace(/>/g, '\\u003e')
+          .replace(/&/g, '\\u0026')
+
+        const initialDataScript =
+          `<script>window.__INITIAL_PROJECTS__=${safeProjects};</script>`
+
+template = template.replace(
+  '<div id="root"><!--ssr-outlet--></div>',
+  `<div id="root">${result.html}</div>${initialDataScript}`
+)
+      } else {
+        console.warn(
+          'SSR bundle not found. Falling back to the client-rendered app.'
+        )
+      }
+
+      res.status(200).type('html').send(template)
+    } catch (error) {
+      next(error)
+    }
   })
 } else {
-  console.warn(`Frontend build not found at ${CLIENT_DIST}; serving API only.`)
+  console.warn(
+    `Frontend build not found at ${CLIENT_DIST}; serving API only.`
+  )
+
   app.get('/', (_req, res) => {
-    res.status(200).type('text').send('46Spaces API is running. The frontend build is not present on this server.')
+    res.status(200).type('text').send(
+      '46Spaces API is running. The frontend build is not present on this server.'
+    )
   })
+
   app.get(/.*/, (req, res, next) => {
     if (req.path.startsWith('/api/')) return next()
+
     res.status(404).json({
-      message: 'Frontend build is not installed on this API server. Deploy the client build or configure the frontend hosting URL.'
+      message:
+        'Frontend build is not installed on this API server. Deploy the client build or configure the frontend hosting URL.'
     })
   })
 }
 
 app.use((error, _req, res, _next) => {
   console.error(error)
+
   const status = Number(error?.status) || 500
   const expose = status < 500 || process.env.NODE_ENV !== 'production'
+
   res.status(status).json({
     message: expose && error?.message
       ? error.message

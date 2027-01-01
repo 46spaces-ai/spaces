@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from 'react'
 import Layout from './components/Layout.jsx'
 import { Router, useRouter } from './lib/router.jsx'
@@ -26,32 +27,45 @@ const ROUTES = {
   '/terms': Terms
 }
 
-function AppRoutes() {
+function AppRoutes({ initialProjects = [] }) {
   const { path, navigate } = useRouter()
+
   const [maintenance, setMaintenance] = useState({
     active: false,
     message: ''
   })
 
   useEffect(() => {
-    if (path === '/contact') navigate('/#contact')
+    if (path === '/contact') {
+      navigate('/#contact')
+    }
   }, [path, navigate])
 
   useEffect(() => {
+    let cancelled = false
+
     fetch('/api/settings', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
+      .then((response) => {
+        if (!response.ok) return null
+        return response.json()
+      })
       .then((data) => {
-        if (data?.maintenanceMode) {
-          setMaintenance({
-            active: true,
-            message: data.maintenanceMessage || ''
-          })
-        }
+        if (cancelled || !data?.maintenanceMode) return
+
+        setMaintenance({
+          active: true,
+          message: data.maintenanceMessage || ''
+        })
       })
       .catch(() => {})
+
+    return () => {
+      cancelled = true
+    }
   }, [])
 
-  const isAdmin = path === '/admin' || path.startsWith('/admin/')
+  const isAdmin =
+    path === '/admin' || path.startsWith('/admin/')
 
   if (isAdmin) {
     return <Admin />
@@ -86,15 +100,19 @@ function AppRoutes() {
       maintenanceMode={maintenance.active}
       maintenanceMessage={maintenance.message}
     >
-      <Page />
+      {path === '/' ? (
+        <Home initialProjects={initialProjects} />
+      ) : (
+        <Page />
+      )}
     </Layout>
   )
 }
 
-export default function App() {
+export default function App({ initialProjects = [] }) {
   return (
     <Router>
-      <AppRoutes />
+      <AppRoutes initialProjects={initialProjects} />
     </Router>
   )
 }

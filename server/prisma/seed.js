@@ -22,8 +22,8 @@ async function readJson(file, fallback) {
 
 async function main() {
   const admin = await readJson('admin.json', null)
-  const projects = await readJson('projects.json', [])
 
+  // Admin setup
   if (admin) {
     await prisma.admin.upsert({
       where: { id: 'admin' },
@@ -41,22 +41,7 @@ async function main() {
     })
   }
 
-  for (const project of projects) {
-    await prisma.project.upsert({
-      where: { id: project.id },
-      update: {
-        ...project,
-        createdAt: new Date(project.createdAt),
-        updatedAt: new Date(project.updatedAt)
-      },
-      create: {
-        ...project,
-        createdAt: new Date(project.createdAt),
-        updatedAt: new Date(project.updatedAt)
-      }
-    })
-  }
-
+  // Default menu setup
   await prisma.menu.upsert({
     where: { id: 'main' },
     update: {},
@@ -78,6 +63,7 @@ async function main() {
     }
   })
 
+  // Default forms setup
   const defaultForms = [
     {
       id: 'contact',
@@ -126,6 +112,7 @@ async function main() {
     })
   }
 
+  // Default site settings
   await prisma.siteSetting.upsert({
     where: { id: 'main' },
     update: {},

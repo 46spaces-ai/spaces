@@ -87,8 +87,15 @@ export default function AboutStage({ embedded = false }) {
       return () => ctx.revert()
     }
 
-    const rotateX = gsap.quickTo(scene, 'rotateX', { duration: 0.7, ease: 'power3.out' })
-    const rotateY = gsap.quickTo(scene, 'rotateY', { duration: 0.7, ease: 'power3.out' })
+    const rotateX = gsap.quickTo(scene, 'rotationX', {
+  duration: 0.7,
+  ease: 'power3.out'
+})
+
+const rotateY = gsap.quickTo(scene, 'rotationY', {
+  duration: 0.7,
+  ease: 'power3.out'
+})
     const moveX = gsap.quickTo(scene, 'x', { duration: 0.7, ease: 'power3.out' })
     const moveY = gsap.quickTo(scene, 'y', { duration: 0.7, ease: 'power3.out' })
 

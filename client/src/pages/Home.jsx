@@ -14,8 +14,8 @@ import {
   useRouter
 } from '../lib/router.jsx'
 import {
-  getCachedProjects,
-  getPublicProjects,
+  mapPublicProjects,
+  updatePublicProjects,
   subscribeToProjects
 } from '../lib/projects.js'
 
@@ -26,32 +26,29 @@ const FILTERS = [
   { id: 'completed', label: 'Completed' }
 ]
 
-// Project display priority
 const STATUS_ORDER = {
   ongoing: 1,
   launching: 2,
   completed: 3
 }
 
-export default function Home() {
+export default function Home({ initialProjects = [] }) {
   const { scrollToSection, hash } = useRouter()
 
   const [filter, setFilter] = useState('all')
   const [slideIndex, setSlideIndex] = useState(0)
 
-  const [cmsProjects, setCmsProjects] = useState(
-    () => getCachedProjects()
+  const [cmsProjects, setCmsProjects] = useState(() =>
+    mapPublicProjects(initialProjects)
   )
 
-  const [projectsLoading, setProjectsLoading] = useState(
-    () => !getCachedProjects()
-  )
+  const [projectsLoading, setProjectsLoading] = useState(false)
 
   const sliderRef = useRef(null)
 
   const [siteSettings, setSiteSettings] = useState({})
 
-  // Load shared projects and subscribe to cache updates.
+  // Use server-rendered projects immediately and refresh in the background.
   useEffect(() => {
     let active = true
 
@@ -62,16 +59,26 @@ export default function Home() {
       }
     })
 
-    getPublicProjects()
-      .then((projects) => {
-        if (active) {
-          setCmsProjects(projects)
-          setProjectsLoading(false)
+    fetch('/api/projects', { cache: 'no-store' })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error('Projects could not be loaded.')
         }
+
+        return response.json()
+      })
+      .then((rows) => {
+        if (!active) return
+
+        const projects = updatePublicProjects(
+          Array.isArray(rows) ? rows : []
+        )
+
+        setCmsProjects(projects)
+        setProjectsLoading(false)
       })
       .catch(() => {
-        if (active && !getCachedProjects()) {
-          setCmsProjects([])
+        if (active) {
           setProjectsLoading(false)
         }
       })
@@ -514,11 +521,7 @@ export default function Home() {
                 ref={sliderRef}
                 aria-busy={projectsLoading}
               >
-                {projectsLoading && !cmsProjects ? (
-                  <p className="projects-slider-status body-copy">
-                    Loading projects…
-                  </p>
-                ) : visibleProjects.length ? (
+                {visibleProjects.length ? (
                   <div
                     className="projects-slider-track"
                     style={{ '--slides-visible': slidesPerView }}

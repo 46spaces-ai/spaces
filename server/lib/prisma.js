@@ -1,3 +1,4 @@
+
 import { PrismaClient } from '@prisma/client'
 
 const prisma = new PrismaClient()
@@ -86,135 +87,7 @@ const SCHEMA_STATEMENTS = [
   )`
 ]
 
-const DEFAULT_PROJECTS = [
-  {
-    id: 'a-new-perspective',
-    title: 'A New Perspective',
-    slug: 'a-new-perspective',
-    category: 'Property',
-    location: 'North India · Location details on enquiry',
-    summary:
-      'A new chapter on open land. Dummy brief: scale, use-mix and timings will be published closer to launch.',
-    description:
-      'A new chapter on open land. Dummy brief: scale, use-mix and timings will be published closer to launch.',
-    coverImage: '/assets/project-1.jpg',
-    gallery: [],
-    websiteUrl: null,
-    status: 'launching',
-    statusLabel: 'Launching soon',
-    featured: false,
-    sortOrder: 0
-  },
-  {
-    id: 'the-quiet-collection',
-    title: 'The Quiet Collection',
-    slug: 'the-quiet-collection',
-    category: 'Property',
-    location: 'Project location · Details available soon',
-    summary:
-      'An interior-led collection in progress. Replace this paragraph with the live project description, unit mix and status.',
-    description:
-      'An interior-led collection in progress. Replace this paragraph with the live project description, unit mix and status.',
-    coverImage: '/assets/project-2.jpg',
-    gallery: [],
-    websiteUrl: null,
-    status: 'ongoing',
-    statusLabel: 'Ongoing',
-    featured: false,
-    sortOrder: 1
-  },
-  {
-    id: 'grounded-living',
-    title: 'Grounded Living',
-    slug: 'grounded-living',
-    category: 'Property',
-    location: 'Project location · Completed',
-    summary:
-      'A completed residence set in a landscaped plot. Dummy copy — add handover year, typology and a short case note.',
-    description:
-      'A completed residence set in a landscaped plot. Dummy copy — add handover year, typology and a short case note.',
-    coverImage: '/assets/project-3.jpg',
-    gallery: [],
-    websiteUrl: null,
-    status: 'completed',
-    statusLabel: 'Completed',
-    featured: false,
-    sortOrder: 2
-  },
-  {
-    id: 'a-place-to-begin',
-    title: 'A Place to Begin',
-    slug: 'a-place-to-begin',
-    category: 'Property',
-    location: 'Project location · Enquire for details',
-    summary:
-      'A starting point for a new community. Placeholder text until the real opportunity pack is ready to share.',
-    description:
-      'A starting point for a new community. Placeholder text until the real opportunity pack is ready to share.',
-    coverImage: '/assets/project-4.jpg',
-    gallery: [],
-    websiteUrl: null,
-    status: 'launching',
-    statusLabel: 'Launching soon',
-    featured: false,
-    sortOrder: 3
-  },
-  {
-    id: 'the-long-view',
-    title: 'The Long View',
-    slug: 'the-long-view',
-    category: 'Property',
-    location: 'Selected location · Under review',
-    summary:
-      'Dummy project for this page only. Use it as a template when a fifth live opportunity is added.',
-    description:
-      'Dummy project for this page only. Use it as a template when a fifth live opportunity is added.',
-    coverImage: '/assets/about.jpg',
-    gallery: [],
-    websiteUrl: null,
-    status: 'ongoing',
-    statusLabel: 'Ongoing',
-    featured: false,
-    sortOrder: 4
-  },
-  {
-    id: 'studio-fields',
-    title: 'Studio Fields',
-    slug: 'studio-fields',
-    category: 'Property',
-    location: 'Project location · Completed',
-    summary:
-      'A completed study in light and material. Swap this card for an actual case study when the photography is ready.',
-    description:
-      'A completed study in light and material. Swap this card for an actual case study when the photography is ready.',
-    coverImage: '/assets/project-2.jpg',
-    gallery: [],
-    websiteUrl: null,
-    status: 'completed',
-    statusLabel: 'Completed',
-    featured: false,
-    sortOrder: 5
-  }
-]
-
 let schemaPromise = null
-
-async function ensureDefaultProjects() {
-  try {
-    const count = await prisma.project.count()
-    if (count > 0) return
-
-    for (const project of DEFAULT_PROJECTS) {
-      await prisma.project.upsert({
-        where: { id: project.id },
-        update: {},
-        create: project
-      })
-    }
-  } catch (error) {
-    console.warn('Default projects seed skipped:', error.message)
-  }
-}
 
 export async function listProjects({ publishedOnly = false } = {}) {
   const where = publishedOnly ? { status: { not: 'draft' } } : {}
@@ -226,6 +99,7 @@ export async function listProjects({ publishedOnly = false } = {}) {
     })
   } catch (error) {
     console.warn('Project list retry without sortOrder:', error.message)
+
     return prisma.project.findMany({
       where,
       orderBy: { createdAt: 'desc' }
@@ -243,7 +117,6 @@ export async function ensureSchemaCompat() {
           console.warn('Schema compat skipped:', error.message)
         }
       }
-      await ensureDefaultProjects()
     })().catch((error) => {
       schemaPromise = null
       throw error

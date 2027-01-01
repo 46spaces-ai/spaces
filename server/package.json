@@ -1,3 +1,4 @@
+
 {
   "name": "spaces-server",
   "private": true,
@@ -9,7 +10,7 @@
     "db:setup": "prisma generate && prisma migrate deploy && prisma db seed",
     "db:deploy": "prisma migrate deploy",
     "postinstall": "prisma generate",
-    "build": "prisma generate && prisma migrate deploy"
+    "build": "prisma generate && npm --prefix ../client install && npm --prefix ../client run build && prisma migrate deploy"
   },
   "dependencies": {
     "@prisma/client": "^6.19.0",

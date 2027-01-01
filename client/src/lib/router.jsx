@@ -1,24 +1,45 @@
 
-import { createContext, useContext, useEffect, useState } from 'react'
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useState
+} from 'react'
 
 const HEADER_SCROLL_OFFSET = 96
+
+const ServerLocationContext = createContext(null)
 
 const RouterContext = createContext({
   path: '/',
   hash: '',
   navigate: () => {},
-  scrollToSection: () => {},
+  scrollToSection: () => {}
 })
 
+export function ServerLocationProvider({ path = '/', children }) {
+  return (
+    <ServerLocationContext.Provider value={path}>
+      {children}
+    </ServerLocationContext.Provider>
+  )
+}
+
 function currentPath() {
+  if (typeof window === 'undefined') return '/'
+
   return window.location.pathname.replace(/\/$/, '') || '/'
 }
 
 function currentHash() {
+  if (typeof window === 'undefined') return ''
+
   return window.location.hash.replace(/^#/, '')
 }
 
 function scrollToId(id, behavior = 'smooth') {
+  if (typeof window === 'undefined') return
+
   if (!id) {
     window.scrollTo({ top: 0, behavior })
     return
@@ -32,6 +53,7 @@ function scrollToId(id, behavior = 'smooth') {
   const offset = header
     ? Math.ceil(header.getBoundingClientRect().height)
     : HEADER_SCROLL_OFFSET
+
   const top =
     element.getBoundingClientRect().top + window.scrollY - offset
 
@@ -39,16 +61,25 @@ function scrollToId(id, behavior = 'smooth') {
 }
 
 export function Router({ children }) {
-  const [path, setPath] = useState(currentPath)
+  const serverPath = useContext(ServerLocationContext)
+
+  const [path, setPath] = useState(
+    () => serverPath ?? currentPath()
+  )
+
   const [hash, setHash] = useState(currentHash)
 
   useEffect(() => {
+    setPath(currentPath())
+    setHash(currentHash())
+
     const onPop = () => {
       setPath(currentPath())
       setHash(currentHash())
     }
 
     const onHashChange = () => setHash(currentHash())
+
     const onHomeSection = (event) => {
       const id = event.detail || 'home'
       setHash(id === 'home' ? '' : id)
@@ -66,9 +97,17 @@ export function Router({ children }) {
   }, [])
 
   function navigate(to) {
-    const hashPart = to.includes('#') ? to.slice(to.indexOf('#') + 1) : ''
-    const nextPath = (to.split('#')[0] || '/').replace(/\/$/, '') || '/'
+    if (typeof window === 'undefined') return
+
+    const hashPart = to.includes('#')
+      ? to.slice(to.indexOf('#') + 1)
+      : ''
+
+    const nextPath =
+      (to.split('#')[0] || '/').replace(/\/$/, '') || '/'
+
     const samePath = currentPath() === nextPath
+
     const target =
       to.startsWith('http') || to.startsWith('//')
         ? to
@@ -102,9 +141,10 @@ export function Router({ children }) {
   function scrollToSection(id) {
     const sectionId = !id || id === 'home' ? '' : id
     const url = sectionId ? `/#${sectionId}` : '/'
+
     navigate(url)
 
-    if (!sectionId) {
+    if (!sectionId && typeof window !== 'undefined') {
       window.requestAnimationFrame(() => {
         window.scrollTo({ top: 0, behavior: 'smooth' })
       })
@@ -128,41 +168,60 @@ export function lockHomeSection(sectionId, ms = 1200) {
   pendingHomeSection = sectionId || 'home'
   pendingUntil = Date.now() + ms
   lastHomeSection = ''
+
   syncHomeSection(pendingHomeSection)
 }
 
 export function resolveActiveHomeSection(scrolledId) {
+  if (typeof document === 'undefined') return scrolledId
+
   if (Date.now() < pendingUntil && pendingHomeSection) {
     const targetId =
-      pendingHomeSection === 'home' ? 'home' : pendingHomeSection
-    const el = document.getElementById(targetId)
-    if (el) {
+      pendingHomeSection === 'home'
+        ? 'home'
+        : pendingHomeSection
+
+    const element = document.getElementById(targetId)
+
+    if (element) {
       const header = document.querySelector('.site-header')
+
       const marker =
         (header ? header.getBoundingClientRect().height : 80) + 12
-      const top = el.getBoundingClientRect().top
+
+      const top = element.getBoundingClientRect().top
+
       if (top > marker + 40) return pendingHomeSection
     }
+
     pendingHomeSection = ''
     pendingUntil = 0
   }
+
   return scrolledId
 }
 
 export function syncHomeSection(sectionId) {
+  if (typeof window === 'undefined') return
+
   const id = sectionId || 'home'
   const hash = id === 'home' ? '' : id
   const next = hash ? `/#${hash}` : '/'
 
-  if ((window.location.pathname.replace(/\/$/, '') || '/') !== '/') {
+  if (
+    (window.location.pathname.replace(/\/$/, '') || '/') !== '/'
+  ) {
     lastHomeSection = ''
     return
   }
+
   if (lastHomeSection === id) return
 
   lastHomeSection = id
 
-  if (`${window.location.pathname}${window.location.hash}` !== next) {
+  if (
+    `${window.location.pathname}${window.location.hash}` !== next
+  ) {
     window.history.replaceState({}, '', next)
   }
 
@@ -171,7 +230,13 @@ export function syncHomeSection(sectionId) {
   )
 }
 
-export function Link({ to, className = '', children, onClick, ...props }) {
+export function Link({
+  to,
+  className = '',
+  children,
+  onClick,
+  ...props
+}) {
   const { navigate } = useRouter()
 
   function handleClick(event) {
