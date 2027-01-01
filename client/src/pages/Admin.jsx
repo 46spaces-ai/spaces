@@ -2789,6 +2789,9 @@ function PasswordChangePanel({
   saving,
   onSubmit
 }) {
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false)
+  const [showNewPassword, setShowNewPassword] = useState(false)
+
   return (
     <>
       <h2>Change admin password</h2>
@@ -2798,29 +2801,53 @@ function PasswordChangePanel({
 
       <label>
         Current password
-        <input
-          type="password"
-          autoComplete="current-password"
-          value={currentPassword}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') e.preventDefault()
-          }}
-          onChange={(e) => setCurrentPassword(e.target.value)}
-        />
+
+        <div className="admin-password-wrap">
+          <input
+            type={showCurrentPassword ? 'text' : 'password'}
+            autoComplete="current-password"
+            value={currentPassword}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.preventDefault()
+            }}
+            onChange={(e) => setCurrentPassword(e.target.value)}
+          />
+
+          <button
+            type="button"
+            className="admin-password-toggle"
+            onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+            aria-label={showCurrentPassword ? 'Hide password' : 'Show password'}
+          >
+            {showCurrentPassword ? <EyeOff size={19} /> : <Eye size={19} />}
+          </button>
+        </div>
       </label>
 
       <label>
         New password
-        <input
-          type="password"
-          autoComplete="new-password"
-          minLength={12}
-          value={newPassword}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') e.preventDefault()
-          }}
-          onChange={(e) => setNewPassword(e.target.value)}
-        />
+
+        <div className="admin-password-wrap">
+          <input
+            type={showNewPassword ? 'text' : 'password'}
+            autoComplete="new-password"
+            minLength={12}
+            value={newPassword}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') e.preventDefault()
+            }}
+            onChange={(e) => setNewPassword(e.target.value)}
+          />
+
+          <button
+            type="button"
+            className="admin-password-toggle"
+            onClick={() => setShowNewPassword(!showNewPassword)}
+            aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+          >
+            {showNewPassword ? <EyeOff size={19} /> : <Eye size={19} />}
+          </button>
+        </div>
       </label>
 
       {passwordMessage && (

@@ -22,6 +22,13 @@ const FILTERS = [
   { id: 'completed', label: 'Completed' }
 ]
 
+// Project display priority
+const STATUS_ORDER = {
+  ongoing: 1,
+  launching: 2,
+  completed: 3
+}
+
 export default function Home() {
   const { scrollToSection, hash } = useRouter()
   const [filter, setFilter] = useState('all')
@@ -155,7 +162,6 @@ export default function Home() {
             )
           })
       }
-
     })
 
     const refresh = () => ScrollTrigger.refresh()
@@ -191,6 +197,7 @@ export default function Home() {
       const scrolledToBottom =
         window.innerHeight + window.scrollY >=
         document.documentElement.scrollHeight - 4
+
       if (scrolledToBottom) {
         current =
           sections[sections.length - 1]?.dataset.section || current
@@ -218,9 +225,19 @@ export default function Home() {
     }
   }, [])
 
+  // Sort projects by status priority.
+  // Original order is preserved for projects with the same status.
   const projectSource = Array.isArray(cmsProjects) ? cmsProjects : []
 
-  const visibleProjects = projectSource.filter(
+  const sortedProjects = [...projectSource].sort((a, b) => {
+    const priorityA = STATUS_ORDER[a.status] ?? 99
+    const priorityB = STATUS_ORDER[b.status] ?? 99
+
+    return priorityA - priorityB
+  })
+
+  // Apply selected category filter after sorting.
+  const visibleProjects = sortedProjects.filter(
     (project) => filter === 'all' || project.status === filter
   )
 
@@ -239,10 +256,13 @@ export default function Home() {
   function scrollSliderTo(index) {
     const viewport = sliderRef.current
     if (!viewport) return
+
     const card = viewport.querySelector('.project-card--slide')
     if (!card) return
+
     const gap = 22
     const step = card.getBoundingClientRect().width + gap
+
     viewport.scrollTo({ left: index * step, behavior: 'smooth' })
   }
 
@@ -279,8 +299,6 @@ export default function Home() {
     <>
       <main className="home-page">
         <section className="hero" id="home" data-section="home">
-
-
           <h1 className="hero-title" aria-label="46Spaces">
             <img
               className="hero-logo"
@@ -294,8 +312,6 @@ export default function Home() {
           </p>
 
           <div className="hero-bottom">
-       
-
             <Link className="scroll-cue" to="/#about">
               <span>Scroll to explore</span>
               <span className="scroll-cue-arrow" aria-hidden="true">
@@ -308,14 +324,17 @@ export default function Home() {
         <section className="section home-about" id="about" data-section="about">
           <AboutStage embedded />
 
-          <div className="container intro-copy reveal about-story" style={{ maxWidth: 640 }}>
+          <div
+            className="container intro-copy reveal about-story"
+            style={{ maxWidth: 640 }}
+          >
             <p className="eyebrow">Our point of view</p>
             <h2 className="section-heading">
               Land is in our DNA. Every parcel we take on carries that forward.
             </h2>
             <div className="thin-rule" />
             <p className="body-copy">
-            We create places that are thoughtfully designed and built to be lived in. Light, air, open green and a sense of calm - every layout begins with how life will unfold within it, and every detail is refined until it feels just right. That is the standard we hold every project to.
+              We create places that are thoughtfully designed and built to be lived in. Light, air, open green and a sense of calm - every layout begins with how life will unfold within it, and every detail is refined until it feels just right. That is the standard we hold every project to.
             </p>
           </div>
 
@@ -383,7 +402,10 @@ export default function Home() {
 
             <div className="projects-slider-wrap reveal">
               <div className="projects-slider-head">
-                <div className="projects-slider-controls" aria-label="Project carousel">
+                <div
+                  className="projects-slider-controls"
+                  aria-label="Project carousel"
+                >
                   <button
                     type="button"
                     className="slider-btn"
@@ -411,7 +433,9 @@ export default function Home() {
                 aria-busy={projectsLoading}
               >
                 {projectsLoading ? (
-                  <p className="projects-slider-status body-copy">Loading projects…</p>
+                  <p className="projects-slider-status body-copy">
+                    Loading projects…
+                  </p>
                 ) : visibleProjects.length ? (
                   <div
                     className="projects-slider-track"
@@ -442,8 +466,11 @@ export default function Home() {
                           <span className="project-arrow" aria-hidden="true">
                             <ArrowIcon />
                           </span>
+
                           {project.summary ? (
-                            <p className="project-card-summary">{project.summary}</p>
+                            <p className="project-card-summary">
+                              {project.summary}
+                            </p>
                           ) : null}
                         </div>
                       </Link>
@@ -467,8 +494,6 @@ export default function Home() {
             </div>
           </div>
         </section>
-
-
 
         <section
           className="section split-section"
@@ -498,7 +523,7 @@ export default function Home() {
                 </h3>
 
                 <p className="form-intro">
-                Share a few details about your property and what you'd like to achieve. Every enquiry is reviewed by our team and treated in confidence.
+                  Share a few details about your property and what you'd like to achieve. Every enquiry is reviewed by our team and treated in confidence.
                 </p>
 
                 <EnquiryForm
@@ -574,9 +599,7 @@ export default function Home() {
                 </h3>
 
                 <p className="form-intro">
-                  We work with people who understand the value of a good
-                  introduction. Tell us about your network, expertise or
-                  buyer requirement.
+                  We work with people who understand the value of a good introduction. Tell us about your network, expertise or buyer requirement.
                 </p>
 
                 <EnquiryForm
@@ -686,11 +709,11 @@ export default function Home() {
 
                 <div>
                   <h3 className="approach-title">
-                  Grounded in the land
+                    Grounded in the land
                   </h3>
 
                   <p className="body-copy">
-                  Clear title and approvals come first. Then we let the site's light, levels and landscape shape a design that belongs exactly where it stands.
+                    Clear title and approvals come first. Then we let the site's light, levels and landscape shape a design that belongs exactly where it stands.
                   </p>
                 </div>
               </article>
@@ -700,11 +723,11 @@ export default function Home() {
 
                 <div>
                   <h3 className="approach-title">
-                  Designed for living
+                    Designed for living
                   </h3>
 
                   <p className="body-copy">
-                  Layouts that flow, open green spaces and amenities that matter — every plan is crafted around comfort, community and everyday ease.
+                    Layouts that flow, open green spaces and amenities that matter — every plan is crafted around comfort, community and everyday ease.
                   </p>
                 </div>
               </article>
@@ -714,11 +737,11 @@ export default function Home() {
 
                 <div>
                   <h3 className="approach-title">
-                  Built to last
+                    Built to last
                   </h3>
 
                   <p className="body-copy">
-                  Quality materials, careful craftsmanship and transparent progress — delivered with the same care from the first conversation to handover.
+                    Quality materials, careful craftsmanship and transparent progress — delivered with the same care from the first conversation to handover.
                   </p>
                 </div>
               </article>

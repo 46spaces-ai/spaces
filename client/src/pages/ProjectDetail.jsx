@@ -89,7 +89,11 @@ export default function ProjectDetail() {
       <main className="blog-not-found">
         <p className="eyebrow">404 — PROJECT NOT FOUND</p>
         <h1>This project isn’t here.</h1>
-        <button className="page-back" type="button" onClick={() => navigate('/#projects')}>
+        <button
+          className="page-back"
+          type="button"
+          onClick={() => navigate('/#projects')}
+        >
           Return to projects
         </button>
       </main>
@@ -137,10 +141,24 @@ export default function ProjectDetail() {
             </div>
           )}
 
-          {summary ? <p className="project-detail-summary">{summary}</p> : null}
-          {description && description !== summary ? (
-            <p className="project-detail-description">{description}</p>
+          {summary ? (
+            <p
+              className="project-detail-summary"
+              style={{ whiteSpace: 'pre-line' }}
+            >
+              {summary}
+            </p>
           ) : null}
+
+          {description && description !== summary ? (
+            <p
+              className="project-detail-description"
+              style={{ whiteSpace: 'pre-line' }}
+            >
+              {description}
+            </p>
+          ) : null}
+
           {website ? (
             <p className="project-detail-website">
               <a href={website} target="_blank" rel="noreferrer">
