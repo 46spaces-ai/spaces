@@ -1303,3 +1303,9 @@
     margin-top: 22px;
   }
 }
+
+
+
+.project-detail-layout .project-main-image {
+  background: transparent !important;
+}
