@@ -7,13 +7,18 @@ import { useRouter } from '../lib/router.jsx'
 function projectImages(project) {
   const gallery = Array.isArray(project.gallery) ? project.gallery : []
   const cover = project.image || project.coverImage
+
   return [...new Set([cover, ...gallery].filter(Boolean))]
 }
 
 function websiteHref(value) {
   const website = String(value || '').trim()
+
   if (!website) return ''
-  return /^https?:\/\//i.test(website) ? website : `https://${website}`
+
+  return /^https?:\/\//i.test(website)
+    ? website
+    : `https://${website}`
 }
 
 export default function ProjectDetail() {
@@ -128,6 +133,7 @@ export default function ProjectDetail() {
       <main className="blog-not-found">
         <p className="eyebrow">404 — PROJECT NOT FOUND</p>
         <h1>This project isn’t here.</h1>
+
         <button
           className="page-back"
           type="button"
@@ -150,137 +156,151 @@ export default function ProjectDetail() {
             ← Back
           </button>
 
-          <header className="project-detail-header">
-            <h1>{project.title}</h1>
-            {project.location ? (
-              <p className="project-detail-location">{project.location}</p>
-            ) : null}
-          </header>
+          <div className="project-detail-layout">
 
-          {images.length > 0 && (
-            <div className="project-image-gallery">
-              <div className="project-main-image">
-                <img
-                  src={activeImage}
-                  alt={`${project.alt || project.title} - Image ${activeImageIndex + 1}`}
-                  loading="eager"
-                  fetchPriority="high"
-                  decoding="async"
-                />
+            {/* Left: Project image gallery */}
+            {images.length > 0 && (
+              <div className="project-image-gallery">
+                <div className="project-main-image">
+                  <img
+                    src={activeImage}
+                    alt={`${project.alt || project.title} - Image ${activeImageIndex + 1}`}
+                    loading="eager"
+                    fetchPriority="high"
+                    decoding="async"
+                  />
+
+                  {images.length > 1 && (
+                    <>
+                      <button
+                        className="project-main-arrow project-main-arrow--prev"
+                        type="button"
+                        onClick={showPreviousImage}
+                        aria-label="Previous image"
+                      >
+                        &#10094;
+                      </button>
+
+                      <button
+                        className="project-main-arrow project-main-arrow--next"
+                        type="button"
+                        onClick={showNextImage}
+                        aria-label="Next image"
+                      >
+                        &#10095;
+                      </button>
+                    </>
+                  )}
+                </div>
 
                 {images.length > 1 && (
-                  <>
+                  <div className="project-thumbnail-gallery">
                     <button
-                      className="project-main-arrow project-main-arrow--prev"
+                      className="project-thumbnail-arrow"
                       type="button"
                       onClick={showPreviousImage}
-                      aria-label="Previous image"
+                      aria-label="Previous thumbnails"
                     >
                       &#10094;
                     </button>
 
+                    <div className="project-thumbnail-viewport">
+                      <div className="project-thumbnail-track">
+                        {images.map((src, index) => (
+                          <button
+                            key={`${src}-${index}`}
+                            ref={
+                              activeImageIndex === index
+                                ? activeThumbnailRef
+                                : null
+                            }
+                            className={`project-thumbnail ${
+                              activeImageIndex === index ? 'is-active' : ''
+                            }`}
+                            type="button"
+                            onClick={() => setActiveImageIndex(index)}
+                            aria-label={`Show image ${index + 1}`}
+                            aria-pressed={activeImageIndex === index}
+                          >
+                            <img
+                              src={src}
+                              alt={`${project.title} thumbnail ${index + 1}`}
+                              loading="lazy"
+                              decoding="async"
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
                     <button
-                      className="project-main-arrow project-main-arrow--next"
+                      className="project-thumbnail-arrow"
                       type="button"
                       onClick={showNextImage}
-                      aria-label="Next image"
+                      aria-label="Next thumbnails"
                     >
                       &#10095;
                     </button>
-                  </>
+                  </div>
                 )}
               </div>
+            )}
 
-              {images.length > 1 && (
-                <div className="project-thumbnail-gallery">
-                  <button
-                    className="project-thumbnail-arrow"
-                    type="button"
-                    onClick={showPreviousImage}
-                    aria-label="Previous thumbnails"
-                  >
-                    &#10094;
-                  </button>
+            {/* Right: Project information */}
+            <div className="project-detail-content">
+              <header className="project-detail-header">
+                <p className="eyebrow">PROJECT DETAILS</p>
 
-                  <div className="project-thumbnail-viewport">
-                    <div className="project-thumbnail-track">
-                      {images.map((src, index) => (
-                        <button
-                          key={`${src}-${index}`}
-                          ref={
-                            activeImageIndex === index
-                              ? activeThumbnailRef
-                              : null
-                          }
-                          className={`project-thumbnail ${
-                            activeImageIndex === index ? 'is-active' : ''
-                          }`}
-                          type="button"
-                          onClick={() => setActiveImageIndex(index)}
-                          aria-label={`Show image ${index + 1}`}
-                          aria-pressed={activeImageIndex === index}
-                        >
-                          <img
-                            src={src}
-                            alt={`${project.title} thumbnail ${index + 1}`}
-                            loading="lazy"
-                            decoding="async"
-                          />
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+                <h1>{project.title}</h1>
 
-                  <button
-                    className="project-thumbnail-arrow"
-                    type="button"
-                    onClick={showNextImage}
-                    aria-label="Next thumbnails"
-                  >
-                    &#10095;
-                  </button>
-                </div>
-              )}
+                {project.location ? (
+                  <p className="project-detail-location">
+                    {project.location}
+                  </p>
+                ) : null}
+              </header>
+
+              {summary ? (
+                <p
+                  className="project-detail-summary"
+                  style={{ whiteSpace: 'pre-line' }}
+                >
+                  {summary}
+                </p>
+              ) : null}
+
+              {description && description !== summary ? (
+                <p
+                  className="project-detail-description"
+                  style={{ whiteSpace: 'pre-line' }}
+                >
+                  {description}
+                </p>
+              ) : null}
+
+              {website ? (
+                <p className="project-detail-website">
+                  <a href={website} target="_blank" rel="noreferrer">
+                    {String(project.websiteUrl).replace(/^https?:\/\//i, '')}
+                  </a>
+                </p>
+              ) : null}
+
+              <div className="project-detail-end">
+                <button
+                  className="button"
+                  type="button"
+                  onClick={() => navigate('/#contact')}
+                >
+                  Enquire about this project
+
+                  <span className="button-arrow" aria-hidden="true">
+                    <ArrowIcon />
+                  </span>
+                </button>
+              </div>
             </div>
-          )}
 
-          {summary ? (
-            <p
-              className="project-detail-summary"
-              style={{ whiteSpace: 'pre-line' }}
-            >
-              {summary}
-            </p>
-          ) : null}
-
-          {description && description !== summary ? (
-            <p
-              className="project-detail-description"
-              style={{ whiteSpace: 'pre-line' }}
-            >
-              {description}
-            </p>
-          ) : null}
-
-          {website ? (
-            <p className="project-detail-website">
-              <a href={website} target="_blank" rel="noreferrer">
-                {String(project.websiteUrl).replace(/^https?:\/\//i, '')}
-              </a>
-            </p>
-          ) : null}
-
-          <div className="project-detail-end">
-            <button
-              className="button"
-              type="button"
-              onClick={() => navigate('/#contact')}
-            >
-              Enquire about this project
-              <span className="button-arrow" aria-hidden="true">
-                <ArrowIcon />
-              </span>
-            </button>
           </div>
         </div>
       </section>
