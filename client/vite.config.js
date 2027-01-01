@@ -19,10 +19,10 @@ export default defineConfig({
     }
   },
 
-  ssr: {
-    target: 'node',
-    noExternal: ['react', 'react-dom']
-  },
+ssr: {
+  target: 'node',
+  noExternal: ['react', 'react-dom', 'gsap']
+},
 
   server: {
     port: 5173,
